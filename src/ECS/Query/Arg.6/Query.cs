@@ -17,6 +17,19 @@ public delegate void ForEachEntity<T1, T2, T3, T4, T5, T6>(ref T1 component1, re
     where T5 : struct
     where T6 : struct;
 
+/// <summary>
+/// Provide the state of an <paramref name="entity"/> and a <paramref name="context"/> value passed by the caller
+/// within <see cref="ArchetypeQuery{T1, T2, T3, T4, T5, T6}.ForEachEntity{TContext}"/>.
+/// The context lets a <c>static</c> lambda use state without capturing it.
+/// </summary>
+public delegate void ForEachEntityContextArg<T1, T2, T3, T4, T5, T6, TContext>(ref T1 component1, ref T2 component2, ref T3 component3, ref T4 component4, ref T5 component5, ref T6 component6, Entity entity, TContext context)
+    where T1 : struct
+    where T2 : struct
+    where T3 : struct
+    where T4 : struct
+    where T5 : struct
+    where T6 : struct;
+
 
 /// <summary>
 /// A query instance use to retrieve the given component types.
@@ -93,6 +106,28 @@ public sealed class ArchetypeQuery<T1, T2, T3, T4, T5, T6> : ArchetypeQuery
             var ids     = entities.Ids;
             for (int n = 0; n < chunk1.Length; n++) {
                 lambda(ref span1[n], ref span2[n], ref span3[n], ref span4[n], ref span5[n], ref span6[n], new Entity(store, ids[n]));    
+            }
+        }
+    }
+
+    /// <summary>
+    /// Executes the given <paramref name="lambda"/> for each entity in the query result.<br/>
+    /// The <paramref name="context"/> is passed as last argument to every call, so a <c>static</c> lambda can use it instead of capturing state.
+    /// </summary>
+    public void ForEachEntity<TContext>(ForEachEntityContextArg<T1, T2, T3, T4, T5, T6, TContext> lambda, TContext context)
+    {
+        var store = Store;
+        foreach (var (chunk1, chunk2, chunk3, chunk4, chunk5, chunk6, entities) in Chunks)
+        {
+            var span1   = chunk1.Span;
+            var span2   = chunk2.Span;
+            var span3   = chunk3.Span;
+            var span4   = chunk4.Span;
+            var span5   = chunk5.Span;
+            var span6   = chunk6.Span;
+            var ids     = entities.Ids;
+            for (int n = 0; n < chunk1.Length; n++) {
+                lambda(ref span1[n], ref span2[n], ref span3[n], ref span4[n], ref span5[n], ref span6[n], new Entity(store, ids[n]), context);    
             }
         }
     }
