@@ -2,6 +2,7 @@
 // See LICENSE file in the project root for full license information.
 
 using System;
+using Friflo.Engine.ECS.Utils;
 using System.Collections.Generic;
 using System.Text;
 using Friflo.Engine.ECS.Serialize;
@@ -93,12 +94,8 @@ public static class EntityUtils
 #region relations
     public static ComponentTypes GetRelationTypes(Entity entity)
     {
-        var isOwner = entity.store.nodes[entity.Id].isOwner; 
-        if (isOwner == 0) {
-            return default;
-        }
         ComponentTypes relationTypes = new ComponentTypes();
-        relationTypes.bitSet.l0 = isOwner & EntityStoreBase.Static.EntitySchema.relationTypes.bitSet.l0;
+        relationTypes.bitSet = BitSet.Intersect(entity.store.OwnerMask(entity.Id), EntityStoreBase.Static.EntitySchema.relationTypes.bitSet);
         return relationTypes;
     }
     #endregion

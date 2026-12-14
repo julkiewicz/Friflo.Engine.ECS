@@ -8,7 +8,7 @@ using Friflo.Engine.ECS.Collections;
 namespace Friflo.Engine.ECS.Index;
 
 /// <summary>
-/// Similar to <see cref="DictionaryUtils"/> and additionally updates <see cref="EntityNode.isLinked"/> state.
+/// Similar to <see cref="DictionaryUtils"/> and additionally updates <see cref="EntityNodeMasks.isLinked"/> state.
 /// </summary>
 internal static class EntityIndexUtils
 {
@@ -22,11 +22,10 @@ internal static class EntityIndexUtils
         if (index == -1) {
             return; // unexpected. Better safe than sorry. Used belts with suspenders :)
         }
-        var nodes           =  componentIndex.store.nodes;
-        int complement      = ~componentIndex.indexBit;
-        nodes[id].isOwner  &=  complement;
+        var store           = componentIndex.store;
+        store.ClearOwner(id, componentIndex.structIndex);
         if (ids.Count == 1) {
-            nodes[target].isLinked   &= complement;
+            store.ClearLinked(target, componentIndex.structIndex);
             componentIndex.modified = true;
             map.Remove(target);
             return;
@@ -44,11 +43,10 @@ internal static class EntityIndexUtils
         if (idSpan.IndexOf(id) != -1) {
             return; // unexpected. Better safe than sorry. Used belts with suspenders :)
         }
-        var nodes           = componentIndex.store.nodes;
-        int indexBit        = componentIndex.indexBit;
-        nodes[id].isOwner  |= indexBit;
+        var store           = componentIndex.store;
+        store.SetOwner(id, componentIndex.structIndex);
         if (ids.Count == 0) {
-            nodes[target].isLinked   |= indexBit;
+            store.SetLinked(target, componentIndex.structIndex);
             componentIndex.modified = true;
         }
         ids.Add(id, idHeap);

@@ -2,6 +2,7 @@
 // See LICENSE file in the project root for full license information.
 
 using System;
+using Friflo.Engine.ECS.Utils;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -69,13 +70,8 @@ public readonly struct EntityComponents : IEnumerable<EntityComponent>
     private static bool GetRelationTypes(Entity entity, out ComponentTypes relationTypes)
     {
         relationTypes  = default;
-        var isOwner = entity.store.nodes[entity.Id].isOwner; 
-        if (isOwner == 0) {
-            return false;
-        }
-        var intersect = isOwner & EntityStoreBase.Static.EntitySchema.relationTypes.bitSet.l0;
-        relationTypes.bitSet.l0 = intersect;
-        return intersect != 0;
+        relationTypes.bitSet = BitSet.Intersect(entity.store.OwnerMask(entity.Id), EntityStoreBase.Static.EntitySchema.relationTypes.bitSet);
+        return !relationTypes.bitSet.IsDefault();
     }
     
     internal object[] GetComponentArray()

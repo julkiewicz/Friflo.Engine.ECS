@@ -38,8 +38,8 @@ internal sealed class ComponentWriter
     internal JsonValue Write(Entity entity, List<JsonValue> members, bool pretty)
     {
         var archetype = entity.archetype;
-        var relationTypesL0 = entity.store.nodes[entity.Id].isOwner & relationTypes.bitSet.l0;
-        if (entity.ComponentCount() == 0 && relationTypesL0 == 0) {
+        var ownedRelations = BitSet.Intersect(entity.store.OwnerMask(entity.Id), relationTypes.bitSet);
+        if (entity.ComponentCount() == 0 && ownedRelations.IsDefault()) {
             return default;
         }
         var componentCount = 0;
@@ -66,7 +66,7 @@ internal sealed class ComponentWriter
             componentCount++;
         }
         var relationsTypes  = new ComponentTypes();
-        relationsTypes.bitSet.l0 = relationTypesL0;
+        relationsTypes.bitSet = ownedRelations;
         foreach (var relationType in relationsTypes) {
             relationType.WriteRelations(this, entity);
             componentCount++;

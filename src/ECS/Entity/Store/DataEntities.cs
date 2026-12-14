@@ -193,15 +193,13 @@ public partial class EntityStore
     private static void UpdateComponentIndexes(Entity entity, Archetype oldType)
     {
         var newType         = entity.archetype;
-        var indexTypesMask  = Static.EntitySchema.indexTypes.bitSet.l0;
-        var oldIndexBits    = oldType.componentTypes.bitSet.l0 & indexTypesMask;
-        var newIndexBits    = newType.componentTypes.bitSet.l0 & indexTypesMask;
-        var indexBits       = oldIndexBits | newIndexBits;
-        if (indexBits == 0) {
+        var eitherType      = BitSet.Add(oldType.componentTypes.bitSet, newType.componentTypes.bitSet);
+        var indexBits       = BitSet.Intersect(eitherType, Static.EntitySchema.indexTypes.bitSet);
+        if (indexBits.IsDefault()) {
             return;
         }
         var indexTypes = new ComponentTypes ();
-        indexTypes.bitSet.l0 = indexBits;
+        indexTypes.bitSet = indexBits;
         foreach (var type in indexTypes)
         {
             var oldHeap = oldType.heapMap[type.StructIndex];
