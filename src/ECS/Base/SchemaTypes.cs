@@ -34,7 +34,6 @@ internal sealed class SchemaTypes
     internal readonly   List<ComponentType> components      = new ();
     internal readonly   List<ScriptType>    scripts         = new ();
     internal readonly   List<TagType>       tags            = new ();
-    internal            int                 indexCount;
     
     internal void AddSchemaType(AssemblyType type)
     {
@@ -89,14 +88,12 @@ internal sealed class SchemaTypes
         var count       = componentTypes.Count;
         var isIndexType = new bool[count];
         var buffer      = new AssemblyType[count];
-        indexCount      = 0;
         for (int n = 0; n < count; n++) {
             var type        = componentTypes[n];
             buffer[n]       = type;
             var isIndex     = ComponentIndexUtils.GetIndexType(type.type, out _)              != null ||
                               RelationTypeUtils.GetEntityRelationsType(type.type, out _) != null;
             isIndexType[n]  = isIndex;
-            if (isIndex) indexCount++;
         }
         componentTypes.Clear();
         for (int n = 0; n < count; n++) {
@@ -109,8 +106,6 @@ internal sealed class SchemaTypes
                 componentTypes.Add(buffer[n]);
             }
         }
-        
-        indexCount += componentTypes.Count; // HACK: avoid IndexOutOfBounds if mod components are registered before typed ones
     }
 
     private const BindingFlags Flags    = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.InvokeMethod;
