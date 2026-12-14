@@ -94,6 +94,14 @@ public sealed class EntitySchema
         var componentList   = schemaTypes.components;
         var scriptList      = schemaTypes.scripts;
         var tagList         = schemaTypes.tags;
+
+        // A set of component types, or of tags, has one bit per type. One type too many would have no bit of its own.
+        if (componentList.Count > Utils.BitSet.MaxIndex) {
+            throw new InvalidOperationException($"The schema has {componentList.Count} component types. It can hold {Utils.BitSet.MaxIndex}.");
+        }
+        if (tagList.Count > Utils.BitSet.MaxIndex) {
+            throw new InvalidOperationException($"The schema has {tagList.Count} tags. It can hold {Utils.BitSet.MaxIndex}.");
+        }
         
         engineDependants        = dependants;
         int count               = componentList.Count + scriptList.Count;
