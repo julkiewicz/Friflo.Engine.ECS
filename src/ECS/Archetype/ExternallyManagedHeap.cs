@@ -2,6 +2,7 @@
 // Friflo.Engine.ECS fork addition.
 
 using System;
+using Friflo.Engine.ECS.Utils;
 using System.Runtime.InteropServices;
 using Friflo.Json.Burst;
 using Friflo.Json.Fliox;
@@ -83,7 +84,7 @@ public sealed class ExternallyManagedHeap : StructHeap
 
     internal override void CopyComponent(
         int sourcePos, StructHeap targetHeap, int targetPos,
-        in CopyContext context, long updateIndexTypes)
+        in CopyContext context, in BitSet updateIndexTypes)
     {
         // Mod components never carry ECS indices - same path as CopyComponentTo.
         var target = (ExternallyManagedHeap)targetHeap;

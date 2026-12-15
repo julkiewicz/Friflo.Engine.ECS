@@ -5,89 +5,96 @@
     using System.Numerics;
 #endif
 
-
 // ReSharper disable ConvertToAutoProperty
 namespace Friflo.Engine.ECS.Utils;
 
-
 public partial struct BitSet
 {
-    // Compare
     // ------------------------------ IsDefault() - Equals() ------------------------------
 #if NETCOREAPP3_0_OR_GREATER
     internal bool IsDefault() {
-        return value.Equals(default);
+        return lower.Equals(default) && upper.Equals(default);
     }
 
     internal bool Equals(in BitSet other) {
-        return value.Equals(other.value);
+        return lower.Equals(other.lower) && upper.Equals(other.upper);
     }
 
     public readonly int GetBitCount() {
         return
             BitOperations.PopCount((ulong)l0) +
             BitOperations.PopCount((ulong)l1) +
-            BitOperations.PopCount((ulong)l2) + 
-            BitOperations.PopCount((ulong)l3);
+            BitOperations.PopCount((ulong)l2) +
+            BitOperations.PopCount((ulong)l3) +
+            BitOperations.PopCount((ulong)l4) +
+            BitOperations.PopCount((ulong)l5) +
+            BitOperations.PopCount((ulong)l6) +
+            BitOperations.PopCount((ulong)l7);
     }
 #endif
-    
-    // Compare
+
     // ------------------------------------ bit operations ------------------------------------
 #if NET7_0_OR_GREATER
     public readonly bool HasAll(in BitSet bitSet)
     {
-        return (value & bitSet.value) == bitSet.value;
+        return (lower & bitSet.lower) == bitSet.lower && (upper & bitSet.upper) == bitSet.upper;
     }
-    
+
     public readonly bool HasAny(in BitSet bitSet)
     {
-        return !(value & bitSet.value).Equals(default);
+        return !(lower & bitSet.lower).Equals(default) || !(upper & bitSet.upper).Equals(default);
     }
 
     internal void Add (in BitSet right) {
-        value |= right.value;
+        lower |= right.lower;
+        upper |= right.upper;
     }
-    
+
     internal void Remove (in BitSet right) {
-        value &= ~right.value;
+        lower &= ~right.lower;
+        upper &= ~right.upper;
     }
-    
+
     internal static BitSet Add (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = left.value | right.value
+            lower = left.lower | right.lower,
+            upper = left.upper | right.upper
         };
     }
-    
+
     internal static BitSet Remove (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = left.value & ~right.value
-         };
+            lower = left.lower & ~right.lower,
+            upper = left.upper & ~right.upper
+        };
     }
-    
+
     internal static BitSet Added (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = ~left.value & right.value
+            lower = ~left.lower & right.lower,
+            upper = ~left.upper & right.upper
         };
     }
-    
+
     internal static BitSet Removed (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = left.value & ~right.value
+            lower = left.lower & ~right.lower,
+            upper = left.upper & ~right.upper
         };
     }
-    
+
     internal static BitSet Changed (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = left.value ^ right.value
+            lower = left.lower ^ right.lower,
+            upper = left.upper ^ right.upper
         };
     }
-    
+
     internal static BitSet Intersect (in BitSet left, in BitSet right) {
         return new BitSet {
-            value = left.value & right.value
+            lower = left.lower & right.lower,
+            upper = left.upper & right.upper
         };
     }
 #endif
-
 }

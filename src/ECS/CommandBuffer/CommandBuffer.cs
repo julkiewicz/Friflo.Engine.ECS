@@ -556,7 +556,7 @@ public sealed class CommandBuffer : ICommandBuffer
         intern.hasCommands          = true;
         intern.tagCommandsCount     = count + 1;
         ref var command     = ref intern.tagCommands[count];
-        command.tagIndex    = (byte)tagIndex;
+        command.tagIndex    = (ushort)tagIndex;
         command.entityId    = entityId;
         command.change      = change;
     }

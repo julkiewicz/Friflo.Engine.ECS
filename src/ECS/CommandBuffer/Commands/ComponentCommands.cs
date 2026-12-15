@@ -16,7 +16,7 @@ internal abstract class ComponentCommands : IComponentStash
 {
     [Browse(Never)] internal            int             commandCount;       //  4
     [Browse(Never)] internal readonly   int             structIndex;        //  4
-    [Browse(Never)] internal readonly   long            indexMask;          //  8
+    [Browse(Never)] internal readonly   bool            isIndexed;          //  1
     
     
     public   abstract object   GetStashDebug();
@@ -28,7 +28,7 @@ internal abstract class ComponentCommands : IComponentStash
     internal ComponentCommands(int structIndex, Type indexType) {
         this.structIndex = structIndex;
         if (indexType != null) {
-            indexMask = 1L << structIndex;
+            isIndexed = true;
         }
     }
 }
@@ -68,7 +68,7 @@ internal sealed class ComponentCommands<T> : ComponentCommands, IComponentStash<
             if (archetype == null) {
                 throw EntityNotFound(command.ToString());
             }
-            if ((archetype.componentTypes.bitSet.l0 & indexMask) != 0) {
+            if (isIndexed && archetype.componentTypes.bitSet.Has(structIndex)) {
                 RemoveIndexedComponent(playback, node, entityId);
             }
 #if NET6_0_OR_GREATER

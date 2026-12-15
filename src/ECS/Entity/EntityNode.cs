@@ -45,11 +45,6 @@ public struct EntityNode
     /// <summary>Internally used flags assigned to the entity.</summary>
     public              NodeFlags       Flags       =>  archetype != null ? Created : default;
     
-    /// <summary>Property only used to see component names encoded by <see cref="isOwner"/>. </summary>
-    internal            ComponentTypes  IsOwner     =>  new ComponentTypes{ bitSet = new BitSet { l0 = isOwner } };
-    
-    /// <summary>Property only used to see component names encoded by <see cref="isLinked"/>. </summary>
-    internal            ComponentTypes  IsLinked    =>  new ComponentTypes{ bitSet = new BitSet { l0 = isLinked   } };
                     
     public   override   string          ToString()  => GetString();
     #endregion
@@ -64,30 +59,6 @@ public struct EntityNode
     
     // /// <summary> Use <see cref="Is"/> or <see cref="IsNot"/> for read access. </summary>
     // [Browse(Never)] internal NodeFlags       flags;              //  1
-    
-    /// <summary>
-    /// Bit mask for all <see cref="AbstractEntityRelations"/> and all <see cref="AbstractComponentIndex"/> instances.<br/> 
-    /// A bit is set if the entity is an owner of either an entity relation set or an indexed component value.
-    /// </summary>
-    /// <remarks>
-    /// Use <see cref="IsOwner"/> to see <see cref="ComponentTypes"/> by name.<br/>
-    /// This masks prevents the insane cost when deleting an entity.<br/>
-    /// Otherwise, all <see cref="AbstractEntityRelations"/> and <see cref="AbstractComponentIndex"/> instances need to be iterated
-    /// to check if the entity is a key in their Dictionary's and perform required cleanup.
-    /// </remarks>
-    [Browse(Never)] internal    int             isOwner;            //  4
-    
-    /// <summary>
-    /// Bit mask for all <see cref="EntityIndex"/> and all <see cref="EntityLinkRelations{TRelation}"/> instances.<br/> 
-    /// A bit is set if the entity is linked by either a <see cref="ILinkComponent"/> or a <see cref="ILinkRelation"/>.
-    /// </summary>
-    /// <remarks>
-    /// Use <see cref="IsLinked"/> to see <see cref="ComponentTypes"/> by name.<br/>
-    /// This masks prevents the insane cost when deleting an entity.<br/>
-    /// Otherwise, all <see cref="EntityIndex"/> and <see cref="EntityLinkRelations{TRelation}"/> instances need to be iterated
-    /// to check if the entity is a key in their Dictionary's and perform required cleanup.
-    /// </remarks>
-    [Browse(Never)] internal    int             isLinked;           //  4
     
     /// <remarks> Used to avoid enumeration of <see cref="EntityStore.Intern.signalHandlers"/> </remarks>
                     internal    byte            signalTypeCount;    //  1   number of different signal types attached to the entity.
@@ -133,6 +104,13 @@ internal enum HasEventFlags : byte
     ScriptChanged           = 4,
     /// <summary> Bit is set - <see cref="StoreExtension.entityChildEntitiesChanged"/>.Count > 0<br/> </summary>
     ChildEntitiesChanged    = 8,
+    /// <summary>
+    /// Not an event: set while the entity has a bit in <see cref="EntityNodeMasks.isOwner"/>, so a delete reads the
+    /// side array only for entities that are in an index or own a relation.
+    /// </summary>
+    IsOwner                 = 16,
+    /// <summary> Not an event: set while the entity has a bit in <see cref="EntityNodeMasks.isLinked"/>. </summary>
+    IsLinked                = 32,
 }
 
 

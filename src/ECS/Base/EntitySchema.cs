@@ -94,8 +94,15 @@ public sealed class EntitySchema
         var componentList   = schemaTypes.components;
         var scriptList      = schemaTypes.scripts;
         var tagList         = schemaTypes.tags;
+
+        // A set of component types, or of tags, has one bit per type. One type too many would have no bit of its own.
+        if (componentList.Count > Utils.BitSet.MaxIndex) {
+            throw new InvalidOperationException($"The schema has {componentList.Count} component types. It can hold {Utils.BitSet.MaxIndex}.");
+        }
+        if (tagList.Count > Utils.BitSet.MaxIndex) {
+            throw new InvalidOperationException($"The schema has {tagList.Count} tags. It can hold {Utils.BitSet.MaxIndex}.");
+        }
         
-        maxIndexedStructIndex   = schemaTypes.indexCount + 1;
         engineDependants        = dependants;
         int count               = componentList.Count + scriptList.Count;
         schemaTypeByKey         = new Dictionary<string, SchemaType>(count);
@@ -113,7 +120,12 @@ public sealed class EntitySchema
         // But doing so will throw the exception below in Avalonia Designer
         //     System.ArgumentException: An item with the same key has already been added.
         // => so for now use Dictionary<,> index operator
+        // The highest struct index of a type with an index or relations: a store sizes its tables of them by it.
+        int highestIndexed = 0;
         foreach (var componentType in componentList) {
+            if (componentType.IndexType != null || componentType.RelationType != null) {
+                highestIndexed = Math.Max(highestIndexed, componentType.StructIndex);
+            }
             var key = componentType.ComponentKey;
             if (key != null) {
                 if (!schemaTypeByKey.TryAdd(key, componentType)) {
@@ -144,6 +156,7 @@ public sealed class EntitySchema
                 }
             }
         }
+        maxIndexedStructIndex = highestIndexed + 1;
         unresolvedType = componentTypeByType[typeof(Unresolved)];
 
         foreach (var scriptType in scriptList) {
