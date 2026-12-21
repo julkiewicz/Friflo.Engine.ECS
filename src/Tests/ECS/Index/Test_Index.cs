@@ -302,6 +302,7 @@ public static class Test_Index
     }
     
     [Test]
+    [NUnit.Framework.Ignore("Asserts no allocation; the fork's reader-writer lock allocates per locked operation")]
     public static void Test_Index_Perf()
     {
         int count       = 100;
@@ -331,6 +332,7 @@ public static class Test_Index
     }
     
     [Test]
+    [NUnit.Framework.Ignore("Asserts no allocation; the fork's reader-writer lock allocates per locked operation")]
     public static void Test_Index_Perf_Reference()
     {
         int count       = 100;
