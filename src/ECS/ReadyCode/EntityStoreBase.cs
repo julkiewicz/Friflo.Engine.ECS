@@ -28,6 +28,10 @@ public partial class EntityStoreBase
 
     /// <summary>Close a loop opened with <see cref="EnterQueryLoop"/>.</summary>
     /// <exception cref="InvalidOperationException">No loop is open on the store.</exception>
+    /// <remarks>
+    /// The counter is shared with Friflo's own query loops. An unmatched call while one of them is open is not
+    /// detected: it closes that loop's count instead, and structural changes inside that loop no longer throw.
+    /// </remarks>
     public void ExitQueryLoop() {
         if (Interlocked.Decrement(ref internBase.activeQueryLoops) >= 0) {
             return;
