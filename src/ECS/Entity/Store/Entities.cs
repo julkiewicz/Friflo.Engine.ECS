@@ -70,6 +70,10 @@ public partial class EntityStore
     /// <returns> compIndex to access <see cref="StructHeap{T}.components"/> </returns>
     internal int CreateEntityInternal(Archetype archetype, int id, out short revision)
     {
+        // upfront: checked again in Archetype.AddEntity(), but only after the pid and the node are touched
+        if (internBase.activeQueryLoops > 0) {
+            throw StructuralChangeWithinQueryLoop();
+        }
         // Assign pid: assign pid if intern.pidType == PidType.RandomPids
         if (intern.pidType == PidType.RandomPids) {
             extension.GenerateRandomPidForId(id);
@@ -244,6 +248,10 @@ public partial class EntityStore
     
     internal void CreateEntityNodes(Archetype archetype, int count)
     {
+        // structural change choke point: adds entities without Archetype.AddEntity()
+        if (internBase.activeQueryLoops > 0) {
+            throw StructuralChangeWithinQueryLoop();
+        }
         archetype.EnsureCapacity(count);
         int compIndexStart  = archetype.entityCount;
         var entityIds       = archetype.entityIds;

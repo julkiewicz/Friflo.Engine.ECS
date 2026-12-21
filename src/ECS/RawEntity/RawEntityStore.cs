@@ -91,11 +91,10 @@ public sealed class RawEntityStore : EntityStoreBase
     private void CreateEntity(Archetype archetype, int id)
     {
         EnsureEntitiesLength(id + 1);
-        var index       = entityCount;
-        entityCount     = index + 1;
         ref var node    = ref entities[id];
-        node.compIndex  = Archetype.AddEntity(archetype, id);
+        node.compIndex  = Archetype.AddEntity(archetype, id); // first: it throws within query loops
         node.archIndex  = archetype.archIndex; // default archetype index
+        entityCount++;
     }
     
     protected internal override void    UpdateEntityCompIndex(int id, int compIndex) {
