@@ -25,8 +25,8 @@ internal sealed class ReaderWriterLockMgr(ReaderWriterLockSlim rwLock) : IDispos
     {
         // Only query loops take the read lock. Held by this thread, it means a structural change from
         // inside a loop on this store: report it as such, not as the LockRecursionException
-        // EnterWriteLock would throw.
-        if (rwLock.IsReadLockHeld) {
+        // EnterWriteLock would throw. CurrentReadCount first: IsReadLockHeld is a thread-local lookup.
+        if (rwLock.CurrentReadCount > 0 && rwLock.IsReadLockHeld) {
             throw EntityStoreBase.StructuralChangeWithinQueryLoop();
         }
         rwLock.EnterWriteLock();
