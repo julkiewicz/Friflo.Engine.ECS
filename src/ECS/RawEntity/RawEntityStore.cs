@@ -70,6 +70,7 @@ public sealed class RawEntityStore : EntityStoreBase
         if (this != archetype.store) {
             throw InvalidStoreException(nameof(archetype));
         }
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id = NewId();
         CreateEntity(archetype, id);
         return id;
@@ -83,6 +84,7 @@ public sealed class RawEntityStore : EntityStoreBase
     
     public int CreateEntity()
     {
+        ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id = NewId();
         CreateEntity(defaultArchetype, id);
         return id;

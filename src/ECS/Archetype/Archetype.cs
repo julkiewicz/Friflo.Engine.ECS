@@ -106,6 +106,7 @@ public sealed partial class Archetype
     public Entity CreateEntity()
     {
         var localStore  = entityStore;
+        localStore.ThrowIfInQueryLoop();  // first: an id taken by NewId() is lost on throw
         var id          = localStore.NewId();
         var compIndex   = localStore.CreateEntityInternal(this, id, out var revision);
         foreach (var heap in structHeaps) {

@@ -2,7 +2,9 @@ using System;
 using Friflo.Engine.ECS;
 using Friflo.Engine.ECS.Serialize;
 using NUnit.Framework;
+using Tests.ECS.Index;
 using Tests.ECS.Relations;
+using AttackRelation = Tests.ECS.Relations.AttackRelation;
 
 // ReSharper disable InconsistentNaming
 namespace Tests.ECS.Arch {
@@ -22,21 +24,23 @@ public static class Test_StructuralChangeGuard
 
     /// <summary>
     /// <paramref name="change"/> throws inside a Friflo query loop and inside an <see cref="EntityStoreBase.OpenQueryLoop"/>
-    /// scope, leaves the entity count unchanged, and succeeds once both are closed.
+    /// scope, leaves the entity count unchanged (and passes <paramref name="unchanged"/>), and succeeds once both are closed.
     /// </summary>
-    private static void AssertGuarded(EntityStoreBase store, Action change)
+    private static void AssertGuarded(EntityStoreBase store, Action change, Action unchanged = null)
     {
         var count = store.Count;
         int loops = 0;
         foreach (var _ in store.Query<Position>().Chunks) {
             loops++;
             Assert.Throws<StructuralChangeException>(() => change());
+            unchanged?.Invoke();
         }
         Assert.AreEqual(1, loops);
         Assert.AreEqual(count, store.Count);
         {
             using var loop = store.OpenQueryLoop();
             Assert.Throws<StructuralChangeException>(() => change());
+            unchanged?.Invoke();
         }
         Assert.AreEqual(count, store.Count);
         change();
@@ -196,8 +200,12 @@ public static class Test_StructuralChangeGuard
     public static void Test_StructuralChangeGuard_AddRelation() {
         var store   = CreateStore();
         var entity  = store.CreateEntity();
-        AssertGuarded(store, () => entity.AddRelation(new IntRelation { value = 1 }));
+        AssertGuarded(store, () => entity.AddRelation(new IntRelation { value = 1 }), () => {
+            Assert.AreEqual(0, entity.GetRelations<IntRelation>().Length);
+            Assert.AreEqual(0, EntityUtils.GetRelationTypes(entity).Count); // the owner flag is set only after AddEntity()
+        });
         Assert.AreEqual(1, entity.GetRelations<IntRelation>().Length);
+        Assert.AreEqual(1, EntityUtils.GetRelationTypes(entity).Count);
     }
 
     [Test]
@@ -206,7 +214,8 @@ public static class Test_StructuralChangeGuard
         var entity  = store.CreateEntity();
         entity.AddRelation(new IntRelation { value = 1 });
         entity.AddRelation(new IntRelation { value = 2 });
-        AssertGuarded(store, () => entity.RemoveRelation<IntRelation, int>(1));
+        AssertGuarded(store, () => entity.RemoveRelation<IntRelation, int>(1),
+            () => Assert.AreEqual(2, entity.GetRelations<IntRelation>().Length));
         Assert.AreEqual(1, entity.GetRelations<IntRelation>().Length);
         Assert.AreEqual(2, entity.GetRelation<IntRelation, int>(2).value);
     }
@@ -231,11 +240,127 @@ public static class Test_StructuralChangeGuard
         var store       = new RawEntityStore();
         var archetype   = store.GetArchetype(ComponentTypes.Get<Position>());
         var id          = store.CreateEntity(archetype);
-        AssertGuarded(store, () => store.CreateEntity(archetype));
+        int created     = 0;
+        AssertGuarded(store, () => created = store.CreateEntity(archetype));
+        Assert.AreEqual(id + 1, created); // no id taken by a create that threw
+        AssertGuarded(store, () => created = store.CreateEntity());
+        Assert.AreEqual(id + 2, created);
         AssertGuarded(store, () => store.DeleteEntity(id));
-        Assert.AreEqual(1, store.Count);
+        Assert.AreEqual(2, store.Count);
     }
 
+    /// <summary>A create that throws does not take an id: with RecycleIds on, the next create gets the recycled one.</summary>
+    [Test]
+    public static void Test_StructuralChangeGuard_ids_not_lost() {
+        var store       = CreateStore();
+        store.RecycleIds = true;
+        var source      = store.CreateEntity(new Rotation());
+        var archetype   = store.GetArchetype(ComponentTypes.Get<Rotation>());
+        Func<Entity>[] creates = {
+            () => store.CreateEntity(),
+            () => store.CloneEntity(source),
+            () => archetype.CreateEntity(),
+            () => store.Batch().Add(new Rotation()).CreateEntity(),
+            () => store.CreateEntity(Tags.Get<TestTag>()),
+            () => store.CreateEntity(new Scale3()),
+        };
+        foreach (var create in creates) {
+            var recycled    = store.CreateEntity();
+            var id          = recycled.Id;
+            recycled.DeleteEntity(); // id goes to the recycle stack
+            Entity created  = default;
+            AssertGuarded(store, () => created = create());
+            Assert.AreEqual(id, created.Id);
+            created.DeleteEntity();
+        }
+    }
+    
+    // --- other routes
+    [Test]
+    public static void Test_StructuralChangeGuard_store_Entities() {
+        var store   = CreateStore();
+        var other   = store.CreateEntity(new Rotation());
+        int loops   = 0;
+        foreach (var entity in store.Entities) {
+            loops++;
+            Assert.Throws<StructuralChangeException>(() => store.CreateEntity());
+            Assert.Throws<StructuralChangeException>(() => other.DeleteEntity());
+            Assert.Throws<StructuralChangeException>(() => entity.AddComponent(new Scale3()));
+            Assert.Throws<StructuralChangeException>(() => entity.AddTag<TestTag>());
+        }
+        Assert.AreEqual(2, loops);
+        Assert.AreEqual(2, store.Count);
+        other.DeleteEntity();
+    }
+    
+    [Test]
+    public static void Test_StructuralChangeGuard_AddChild() {
+        var store   = CreateStore();
+        var parent  = store.CreateEntity(); // no TreeNode yet: adding a child adds it
+        var child   = store.CreateEntity();
+        AssertGuarded(store, () => parent.AddChild(child), () => Assert.AreEqual(0, parent.ChildCount));
+        Assert.AreEqual(parent.Id, child.Parent.Id);
+    }
+    
+    /// <summary>Moving a child to a parent without TreeNode throws before it leaves its old parent.</summary>
+    [Test]
+    public static void Test_StructuralChangeGuard_AddChild_reparent() {
+        var store       = CreateStore();
+        var oldParent   = store.CreateEntity();
+        var child       = store.CreateEntity();
+        oldParent.AddChild(child);
+        var newParent   = store.CreateEntity();
+        int events      = 0;
+        store.OnChildEntitiesChanged += _ => events++;
+        AssertGuarded(store, () => newParent.AddChild(child), () => {
+            Assert.AreEqual(oldParent.Id, child.Parent.Id);
+            Assert.AreEqual(1, oldParent.ChildCount);
+            Assert.AreEqual(0, newParent.ChildCount);
+            Assert.AreEqual(0, events);
+        });
+        Assert.AreEqual(newParent.Id, child.Parent.Id);
+        Assert.AreEqual(0, oldParent.ChildCount);
+        Assert.AreEqual(2, events); // remove + add
+    }
+    
+    [Test]
+    public static void Test_StructuralChangeGuard_EntityList() {
+        var store   = CreateStore();
+        var entity  = store.CreateEntity();
+        var list    = new EntityList(store);
+        list.Add(entity);
+        AssertGuarded(store, () => list.ApplyAddTags(Tags.Get<TestTag>()));
+        Assert.IsTrue(entity.Tags.Has<TestTag>());
+        AssertGuarded(store, () => list.ApplyBatch(new EntityBatch().Add(new Rotation())));
+        Assert.IsTrue(entity.HasComponent<Rotation>());
+    }
+    
+    [Test]
+    public static void Test_StructuralChangeGuard_link_relation() {
+        var store   = CreateStore();
+        var entity  = store.CreateEntity();
+        var target  = store.CreateEntity();
+        AssertGuarded(store, () => entity.AddRelation(new AttackRelation { target = target }),
+            () => Assert.AreEqual(0, target.GetIncomingLinks<AttackRelation>().Count));
+        Assert.AreEqual(1, target.GetIncomingLinks<AttackRelation>().Count);
+        AssertGuarded(store, () => entity.RemoveRelation<AttackRelation, Entity>(target),
+            () => Assert.AreEqual(1, target.GetIncomingLinks<AttackRelation>().Count));
+        Assert.AreEqual(0, target.GetIncomingLinks<AttackRelation>().Count);
+    }
+    
+    /// <summary>Copying from another store into a target that changes archetype throws before its indexes change.</summary>
+    [Test]
+    public static void Test_StructuralChangeGuard_CopyEntity_other_store() {
+        var sourceStore = new EntityStore();
+        var source      = sourceStore.CreateEntity(new Rotation());
+        var store       = CreateStore();
+        var target      = store.CreateEntity(new IndexedInt { value = 7 });
+        AssertGuarded(store, () => EntityStore.CopyEntity(source, target),
+            () => Assert.AreEqual(1, store.GetEntitiesWithComponentValue<IndexedInt, int>(7).Count));
+        Assert.AreEqual(0, store.GetEntitiesWithComponentValue<IndexedInt, int>(7).Count);
+        Assert.IsTrue(target.HasComponent<Rotation>());
+    }
+    
     // --- scope behaviour
     [Test]
     public static void Test_StructuralChangeGuard_scope_closed() {

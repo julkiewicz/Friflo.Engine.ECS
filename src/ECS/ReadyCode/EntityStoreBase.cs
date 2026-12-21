@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Friflo.Engine.ECS.ReadyCode;
 
@@ -27,11 +28,11 @@ public partial class EntityStoreBase
     }
 
     /// <summary>Close a loop opened with <see cref="EnterQueryLoop"/>.</summary>
-    /// <exception cref="InvalidOperationException">No loop is open on the store.</exception>
     /// <remarks>
     /// The counter is shared with Friflo's own query loops. An unmatched call while one of them is open is not
     /// detected: it closes that loop's count instead, and structural changes inside that loop no longer throw.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">No loop is open on the store.</exception>
     public void ExitQueryLoop() {
         if (Interlocked.Decrement(ref internBase.activeQueryLoops) >= 0) {
             return;
@@ -47,5 +48,13 @@ public partial class EntityStoreBase
     public QueryLoopScope OpenQueryLoop() {
         EnterQueryLoop();
         return new QueryLoopScope(this);
+    }
+
+    /// <summary>Throws if a query loop is open on the store. See: structural change choke points in <see cref="Archetype"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void ThrowIfInQueryLoop() {
+        if (internBase.activeQueryLoops > 0) {
+            throw StructuralChangeWithinQueryLoop();
+        }
     }
 }
